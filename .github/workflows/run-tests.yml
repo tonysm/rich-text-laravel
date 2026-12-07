@@ -23,6 +23,8 @@ jobs:
             testbench: 11.*
             workbench: 11.*
         exclude:
+          - php: 8.6
+            laravel: 12.*
           - php: 8.2
             laravel: 13.*
 
