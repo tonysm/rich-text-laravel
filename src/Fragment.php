@@ -78,10 +78,10 @@ class Fragment implements Htmlable, Stringable
                 if ($value instanceof Htmlable) {
                     $value = Fragment::wrap($value);
 
-                    // Each fragment source is wrapped in a div, so we can ignore it when appending.
-                    $newNode = $value->source;
+                    // Each fragment source is wrapped in a root element, so we can ignore it when
+                    // appending. There won't be a root element when the fragment is empty.
 
-                    foreach ($newNode->firstChild->childNodes as $child) {
+                    foreach ($value->source->documentElement?->childNodes ?? [] as $child) {
                         if ($importedNode = $node->ownerDocument->importNode($child, deep: true)) {
                             $node->parentNode->insertBefore($importedNode, $node);
                         }

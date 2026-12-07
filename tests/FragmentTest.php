@@ -71,6 +71,24 @@ class FragmentTest extends TestCase
     }
 
     #[Test]
+    public function replaces_with_multiple_nodes(): void
+    {
+        $fragment = Fragment::wrap('<div>before <b>old</b> after</div>')
+            ->replace('//b', fn (DOMNode $node): Fragment => Fragment::wrap('<!-- comment --><i>one</i> and <i>two</i>'));
+
+        $this->assertEquals('<div>before <!-- comment --><i>one</i> and <i>two</i> after</div>', $fragment->toHtml());
+    }
+
+    #[Test]
+    public function replaces_with_empty_fragment(): void
+    {
+        $fragment = Fragment::wrap('<div>before <b>old</b> after</div>')
+            ->replace('//b', fn (DOMNode $node): Fragment => Fragment::wrap(''));
+
+        $this->assertEquals('<div>before  after</div>', $fragment->toHtml());
+    }
+
+    #[Test]
     public function update_gives_us_a_new_instance(): void
     {
         $source = '<div>something that wont change</div><h1>old title</h1>';

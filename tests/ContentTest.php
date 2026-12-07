@@ -264,7 +264,7 @@ class ContentTest extends TestCase
 
         $content = $this->fromHtml($attachmentHtml);
 
-        $this->assertEquals(
+        $this->assertSameHtml(
             <<<HTML
             <div>Hey, <figure data-trix-attachment='{"sgid":"$sgid","contentType":"application\/octet-stream","content":"&lt;span&gt;$user->name&lt;\/span&gt;"}'></figure></div>
             HTML,
@@ -281,7 +281,7 @@ class ContentTest extends TestCase
 
         $content = $this->fromHtml($attachmentHtml);
 
-        $this->assertEquals(
+        $this->assertSameHtml(
             <<<HTML
             <div>Hey, <figure data-trix-attachment='{"contentType":"image\/png","url":"http:\/\/localhost\/blue.png","filename":"blue.png","filesize":1168,"width":300,"height":300,"previewable":true}' data-trix-attributes='{"presentation":"gallery"}'></figure></div>
             HTML,
@@ -473,7 +473,7 @@ class ContentTest extends TestCase
 
         // The markup indentation looks a bit off, but that's fine...
 
-        $this->assertEquals(<<<HTML
+        $this->assertSameHtml(<<<HTML
         <div>
             <h1>Hey there</h1>
             <figure data-trix-attachment='{"contentType":"image\/png","url":"http:\/\/example.com\/red-1.png","filename":"red-1.png","filesize":100,"width":200,"height":100}' data-trix-attributes='{"presentation":"gallery","caption":"Captioned"}'></figure>
@@ -501,7 +501,7 @@ class ContentTest extends TestCase
 
         // The markup indentation looks a bit off, but that's fine...
 
-        $this->assertEquals(<<<HTML
+        $this->assertSameHtml(<<<HTML
         <div>
             <h1>Hey there</h1>
             <figure data-trix-attachment='{"contentType":"text\/csv","url":"http:\/\/example.com\/test.csv","filename":"test.csv","filesize":100}'></figure>
@@ -556,6 +556,94 @@ class ContentTest extends TestCase
         $this->assertCount(1, $content->attachables());
         $this->assertInstanceOf(OpengraphEmbed::class, $content->attachables()->first());
         $this->assertEquals('https://github.com/tonysm/rich-text-laravel', $content->attachables()->first()->href);
+    }
+
+    #[Test]
+    public function keeps_attachment_on_storage(): void
+    {
+        $stored = Content::toStorage('<div>Hello '.$this->trixFigure('a').'!</div>');
+
+        $this->assertEquals('<div>Hello '.$this->storedAttachment('a').'!</div>', $stored);
+    }
+
+    #[Test]
+    public function keeps_multiple_attachments_on_storage(): void
+    {
+        $stored = Content::toStorage('<!-- mine --><div>é '.$this->trixFigure('a').' 🎉 '.$this->trixFigure('b').'</div><p>'.$this->trixFigure('c').'</p>');
+
+        $this->assertEquals('<!-- mine --><div>é '.$this->storedAttachment('a').' 🎉 '.$this->storedAttachment('b').'</div><p>'.$this->storedAttachment('c').'</p>', $stored);
+    }
+
+    #[Test]
+    public function keeps_attachment_galleries_on_storage(): void
+    {
+        $stored = Content::toStorage(
+            '<div class="attachment-gallery">'.$this->trixFigure('a', gallery: true).$this->trixFigure('b', gallery: true).'</div>'
+            .'<p>between</p>'
+            .'<div class="attachment-gallery">'.$this->trixFigure('c', gallery: true).$this->trixFigure('d', gallery: true).'</div>'
+        );
+
+        $this->assertEquals(
+            '<div>'.$this->storedAttachment('a', gallery: true).$this->storedAttachment('b', gallery: true).'</div>'
+            .'<p>between</p>'
+            .'<div>'.$this->storedAttachment('c', gallery: true).$this->storedAttachment('d', gallery: true).'</div>',
+            $stored
+        );
+    }
+
+    #[Test]
+    public function keeps_attachments_when_editing_and_saving_again(): void
+    {
+        $stored = Content::toStorage(
+            '<div>Hello '.$this->trixFigure('a').'</div>'
+            .'<div>'.$this->trixFigure('b', gallery: true).$this->trixFigure('c', gallery: true).'</div>'
+        );
+
+        $editable = Content::fromStorage($stored)->toEditorHtml();
+
+        $this->assertSame(3, substr_count($editable, '<figure data-trix-attachment='));
+        $this->assertEquals($stored, Content::toStorage($editable));
+    }
+
+    #[Test]
+    public function keeps_attachments_when_rendering(): void
+    {
+        $rendered = Content::fromStorage(
+            '<div>Hello '.$this->storedAttachment('a').'</div>'
+            .'<div>'.$this->storedAttachment('b', gallery: true).$this->storedAttachment('c', gallery: true).'</div>'
+        )->renderWithAttachments();
+
+        $this->assertStringContainsString('attachment-gallery--2', $rendered);
+
+        foreach (['a', 'b', 'c'] as $name) {
+            $this->assertStringContainsString("<img src=\"https://example.com/{$name}.png\"", $rendered);
+        }
+    }
+
+    #[Test]
+    public function renders_galleries_with_empty_html(): void
+    {
+        $content = Content::fromStorage('<p>before</p><div>'.$this->storedAttachment('a', gallery: true).$this->storedAttachment('b', gallery: true).'</div><p>after</p>');
+
+        $this->assertEquals('<p>before</p><p>after</p>', $content->renderAttachmentGalleries(fn (): string => '')->toHtml());
+    }
+
+    private function trixFigure(string $name, bool $gallery = false): string
+    {
+        return sprintf(
+            '<figure data-trix-attachment="%s"%s></figure>',
+            e(json_encode(['contentType' => 'image/png', 'url' => "https://example.com/{$name}.png"])),
+            $gallery ? sprintf(' data-trix-attributes="%s"', e(json_encode(['presentation' => 'gallery']))) : '',
+        );
+    }
+
+    private function storedAttachment(string $name, bool $gallery = false): string
+    {
+        return sprintf(
+            '<rich-text-attachment content-type="image/png" url="https://example.com/%s.png"%s></rich-text-attachment>',
+            $name,
+            $gallery ? ' presentation="gallery"' : '',
+        );
     }
 
     private function withAttachmentTagName(string $tagName, callable $callback): void

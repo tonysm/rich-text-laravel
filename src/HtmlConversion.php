@@ -48,10 +48,12 @@ class HtmlConversion
 
             $document->loadHTML("<?xml encoding=\"UTF-8\"><rich-text-root>{$html}</rich-text-root>", LIBXML_HTML_NODEFDTD | LIBXML_HTML_NOIMPLIED);
 
-            foreach ($document->childNodes as $item) {
-                if ($item->nodeType == XML_PI_NODE) {
-                    $document->removeChild($item);
-                }
+            // Older versions of libxml2 parse the encoding tag as a processing instruction, but
+            // newer ones (seen on 2.15) parse it as a comment, like HTML5 does. The content is
+            // always inside the root element, so anything that comes before it is ours.
+
+            while ($document->documentElement && ! $document->firstChild->isSameNode($document->documentElement)) {
+                $document->removeChild($document->firstChild);
             }
 
             $document->encoding = 'UTF-8';
