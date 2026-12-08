@@ -28,11 +28,14 @@ class FragmentByCanonicalizingAttachmentGalleries
         return Fragment::wrap($content)->update(function (DOMDocument $source) use ($callback): DOMDocument {
             $this->findAttachmentGalleryNodes($source)->each(function (DOMElement $node) use ($source, $callback): void {
                 // The fragment is wrapped with a rich-text-root tag, so we need
-                // to dig a bit deeper to get to the attachment gallery.
+                // to dig a bit deeper to get to the attachment gallery. There won't be a
+                // root element when the callback returns an empty document.
 
-                $newNode = $callback($node)->firstChild->firstChild;
+                $newNode = $callback($node)->documentElement?->firstChild;
 
-                if ($importedNode = $source->importNode($newNode, deep: true)) {
+                if (! $newNode) {
+                    $node->remove();
+                } elseif ($importedNode = $source->importNode($newNode, deep: true)) {
                     $node->replaceWith($importedNode);
                 }
             });

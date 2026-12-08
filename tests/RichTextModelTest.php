@@ -47,7 +47,7 @@ class RichTextModelTest extends TestCase
         $post = $this->createPost();
 
         $this->assertCount(1, $post->body->attachments());
-        $this->assertEquals($this->content(), $post->body->toTrixHtml());
+        $this->assertSameHtml($this->content(), $post->body->toTrixHtml());
     }
 
     #[Test]
